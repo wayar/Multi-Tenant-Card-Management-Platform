@@ -1,0 +1,330 @@
+@startuml Multi-Tenant Card Management System - ERD
+!pragma layout smetana
+
+title Multi-Tenant Card Management System\nEntity Relationship Diagram
+
+skinparam linetype ortho
+skinparam packageStyle rectangle
+skinparam shadowing false
+skinparam roundcorner 10
+skinparam dpi 150
+
+' Color scheme
+skinparam class {
+  BackgroundColor<<tenant>> #E8F5E9
+  BackgroundColor<<user>> #E3F2FD
+  BackgroundColor<<card>> #FFF9C4
+  BackgroundColor<<transaction>> #FFE0B2
+  BackgroundColor<<audit>> #F3E5F5
+  BorderColor #333333
+  ArrowColor #666666
+  FontSize 11
+}
+
+entity "companies" as companies <<tenant>> {
+  **company_id** : UUID <<PK>>
+  ==
+  name : VARCHAR(255) NOT NULL
+  email : VARCHAR(255) NOT NULL
+  phone : VARCHAR(50)
+  **balance** : DECIMAL(15,2) NOT NULL
+  status : ENUM NOT NULL
+  settings : JSONB
+  created_at : TIMESTAMP
+  updated_at : TIMESTAMP
+  created_by : UUID
+}
+
+entity "users" as users <<user>> {
+  **user_id** : UUID <<PK>>
+  ==
+  company_id : UUID <<FK>>
+  email : VARCHAR(255) UNIQUE
+  password_hash : VARCHAR(255)
+  first_name : VARCHAR(100)
+  last_name : VARCHAR(100)
+  phone : VARCHAR(50)
+  **role** : ENUM NOT NULL
+  status : ENUM NOT NULL
+  email_verified : BOOLEAN
+  last_login_at : TIMESTAMP
+  failed_login_attempts : INT
+  locked_until : TIMESTAMP
+  created_at : TIMESTAMP
+  updated_at : TIMESTAMP
+}
+
+entity "cards" as cards <<card>> {
+  **card_id** : UUID <<PK>>
+  ==
+  company_id : UUID <<FK>> NOT NULL
+  member_id : UUID <<FK>>
+  card_number : VARCHAR(20) UNIQUE
+  card_type : VARCHAR(50)
+  status : ENUM NOT NULL
+  **daily_limit** : DECIMAL(15,2)
+  **monthly_limit** : DECIMAL(15,2)
+  **daily_spent** : DECIMAL(15,2)
+  **monthly_spent** : DECIMAL(15,2)
+  daily_reset_at : TIMESTAMP
+  monthly_reset_at : TIMESTAMP
+  issued_at : TIMESTAMP
+  expires_at : TIMESTAMP
+  deactivated_at : TIMESTAMP
+  deactivated_by : UUID <<FK>>
+  notes : TEXT
+  created_at : TIMESTAMP
+  updated_at : TIMESTAMP
+}
+
+entity "transactions" as transactions <<transaction>> {
+  **transaction_id** : UUID <<PK>>
+  ==
+  company_id : UUID <<FK>> NOT NULL
+  card_id : UUID <<FK>> NOT NULL
+  merchant_id : UUID <<FK>>
+  amount : DECIMAL(15,2) NOT NULL
+  currency : CHAR(3)
+  **status** : ENUM NOT NULL
+  rejection_reason : VARCHAR(255)
+  **balance_before** : DECIMAL(15,2)
+  **balance_after** : DECIMAL(15,2)
+  daily_spent_before : DECIMAL(15,2)
+  monthly_spent_before : DECIMAL(15,2)
+  merchant_name : VARCHAR(255)
+  merchant_reference : VARCHAR(255)
+  request_ip : INET
+  processing_time_ms : INT
+  metadata : JSONB
+  created_at : TIMESTAMP
+  updated_at : TIMESTAMP
+}
+
+entity "merchants" as merchants <<transaction>> {
+  **merchant_id** : UUID <<PK>>
+  ==
+  merchant_name : VARCHAR(255)
+  merchant_code : VARCHAR(100) UNIQUE
+  **security_token** : VARCHAR(512)
+  api_key : VARCHAR(512)
+  webhook_url : VARCHAR(500)
+  status : ENUM NOT NULL
+  category : VARCHAR(100)
+  country : CHAR(2)
+  allowed_companies : JSONB
+  rate_limit : INT
+  created_at : TIMESTAMP
+  updated_at : TIMESTAMP
+  last_transaction_at : TIMESTAMP
+}
+
+entity "company_agents" as company_agents <<user>> {
+  **agent_assignment_id** : UUID <<PK>>
+  ==
+  company_id : UUID <<FK>> NOT NULL
+  user_id : UUID <<FK>> NOT NULL
+  assigned_by : UUID <<FK>> NOT NULL
+  **permissions** : JSONB NOT NULL
+  status : ENUM NOT NULL
+  assigned_at : TIMESTAMP
+  revoked_at : TIMESTAMP
+  revoked_by : UUID <<FK>>
+}
+
+entity "balance_history" as balance_history <<audit>> {
+  **history_id** : UUID <<PK>>
+  ==
+  company_id : UUID <<FK>> NOT NULL
+  transaction_id : UUID <<FK>>
+  **operation_type** : ENUM NOT NULL
+  amount : DECIMAL(15,2)
+  **balance_before** : DECIMAL(15,2)
+  **balance_after** : DECIMAL(15,2)
+  description : TEXT
+  initiated_by : UUID <<FK>>
+  payment_method : VARCHAR(100)
+  payment_reference : VARCHAR(255)
+  metadata : JSONB
+  created_at : TIMESTAMP
+}
+
+entity "card_limit_history" as card_limit_history <<audit>> {
+  **history_id** : UUID <<PK>>
+  ==
+  card_id : UUID <<FK>> NOT NULL
+  changed_by : UUID <<FK>> NOT NULL
+  daily_limit_old : DECIMAL(15,2)
+  daily_limit_new : DECIMAL(15,2)
+  monthly_limit_old : DECIMAL(15,2)
+  monthly_limit_new : DECIMAL(15,2)
+  reason : VARCHAR(255)
+  created_at : TIMESTAMP
+}
+
+entity "audit_logs" as audit_logs <<audit>> {
+  **log_id** : UUID <<PK>>
+  ==
+  company_id : UUID <<FK>>
+  user_id : UUID <<FK>>
+  **action** : VARCHAR(100) NOT NULL
+  resource_type : VARCHAR(100)
+  resource_id : UUID
+  changes : JSONB
+  ip_address : INET
+  user_agent : TEXT
+  status : ENUM NOT NULL
+  error_message : TEXT
+  created_at : TIMESTAMP
+}
+
+entity "sessions" as sessions <<user>> {
+  **session_id** : UUID <<PK>>
+  ==
+  user_id : UUID <<FK>> NOT NULL
+  token : VARCHAR(512) UNIQUE
+  refresh_token : VARCHAR(512)
+  ip_address : INET
+  user_agent : TEXT
+  expires_at : TIMESTAMP
+  last_activity_at : TIMESTAMP
+  created_at : TIMESTAMP
+}
+
+entity "webhook_logs" as webhook_logs <<audit>> {
+  **log_id** : UUID <<PK>>
+  ==
+  merchant_id : UUID <<FK>> NOT NULL
+  transaction_id : UUID <<FK>>
+  request_payload : JSONB
+  response_payload : JSONB
+  **status_code** : INT
+  processing_time_ms : INT
+  error_message : TEXT
+  request_ip : INET
+  created_at : TIMESTAMP
+}
+
+entity "notifications" as notifications {
+  **notification_id** : UUID <<PK>>
+  ==
+  company_id : UUID <<FK>> NOT NULL
+  user_id : UUID <<FK>>
+  type : VARCHAR(50)
+  title : VARCHAR(255)
+  message : TEXT
+  priority : ENUM
+  is_read : BOOLEAN
+  read_at : TIMESTAMP
+  metadata : JSONB
+  created_at : TIMESTAMP
+}
+
+' Relationships - Company (Tenant) as parent
+
+companies ||--o{ users : "has"
+companies ||--o{ cards : "owns"
+companies ||--o{ transactions : "processes"
+companies ||--o{ company_agents : "has agents"
+companies ||--o{ balance_history : "balance tracked"
+companies ||--o{ audit_logs : "logs"
+companies ||--o{ notifications : "receives"
+
+' User relationships
+
+users ||--o{ cards : "assigned as member"
+users ||--o{ company_agents : "is agent"
+users ||--o{ balance_history : "initiates"
+users ||--o{ card_limit_history : "changes limits"
+users ||--o{ audit_logs : "performs actions"
+users ||--o{ sessions : "has sessions"
+users ||--o{ notifications : "receives"
+users ||--o{ cards : "deactivates"
+
+' Card relationships
+
+cards ||--o{ transactions : "used in"
+cards ||--o{ card_limit_history : "limit history"
+
+' Transaction relationships
+
+transactions }o--|| merchants : "from merchant"
+
+' Merchant relationships
+
+merchants ||--o{ webhook_logs : "sends webhooks"
+
+' Company Agent relationships
+
+company_agents }o--|| users : "assigned by"
+
+' Audit relationships
+
+balance_history }o--o| transactions : "related to"
+webhook_logs }o--o| transactions : "creates"
+
+' Notes on key entities
+
+note right of companies
+  **TENANT / COMPANY**
+  • Master balance pool
+  • All cards share this balance
+  • Locked during transactions
+  • Multi-tenant isolation
+end note
+
+note right of cards
+  **CARDS**
+  • Daily/Monthly limits
+  • Spent amounts reset periodically
+  • Draw from company balance
+  • Member assignment optional
+end note
+
+note left of transactions
+  **TRANSACTIONS**
+  • Immutable records
+  • Atomic balance deduction
+  • Complete audit trail
+  • balance_before/after critical
+end note
+
+note left of balance_history
+  **BALANCE AUDIT**
+  • Every balance change logged
+  • Integrity verification
+  • Top-ups and deductions
+  • Complete reconciliation
+end note
+
+note bottom of merchants
+  **MERCHANTS**
+  • Webhook authentication
+  • Security token required
+  • Rate limiting enforced
+  • Company restrictions
+end note
+
+note bottom of company_agents
+  **AGENT DELEGATION**
+  • Company admins assign agents
+  • Granular permissions (JSONB)
+  • Subset of admin capabilities
+end note
+
+legend bottom left
+  **Color Legend**
+  <#E8F5E9> Tenant/Company Data
+  <#E3F2FD> User Management
+  <#FFF9C4> Card Management
+  <#FFE0B2> Transaction Processing
+  <#F3E5F5> Audit & Logging
+  --
+  **Key Fields**
+  PK = Primary Key
+  FK = Foreign Key
+  Bold = Critical fields
+endlegend
+
+footer Multi-Tenant Card Management System | PostgreSQL 14+ | Version 1.0
+
+@enduml

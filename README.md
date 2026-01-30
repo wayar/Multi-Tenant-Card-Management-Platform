@@ -5,54 +5,72 @@ Complete documentation for a multi-tenant B2B SaaS platform that enables compani
 ## 📁 Files in This Project
 
 ### Use Case Diagrams
-1. **credit-card-system-usecase.puml** - PlantUML use case diagram (detailed)
-2. **credit-card-system-usecase-simple.puml** - PlantUML use case diagram (simplified, better for small screens)
-3. **usecase-diagram.mmd** - Mermaid use case diagram
-4. **credit-card-system-usecase.md** - Complete system documentation
+1. **credit-card-system-usecase.puml** - PlantUML use case diagram (detailed, all use cases)
+2. **credit-card-system-usecase-simple.puml** - PlantUML simplified version (recommended)
+3. **credit-card-system-usecase-notitle.puml** - PlantUML without title header (if you see header cut-off)
+4. **usecase-diagram.mmd** - Mermaid use case diagram
+5. **credit-card-system-usecase.md** - Complete system documentation
+
+### Entity-Relationship Diagrams (Database Schema)
+6. **database-erd.puml** - PlantUML ERD (color-coded, detailed)
+7. **database-erd.mmd** - Mermaid ERD (GitHub compatible)
+8. **DATABASE-SCHEMA.md** - Complete database documentation with SQL
 
 ### Reference Documentation
-5. **error-codes.md** - Error codes reference with examples
-6. **README.md** - This file
+9. **error-codes.md** - Error codes reference with examples
+10. **DIAGRAM-GUIDE.md** - Complete guide to rendering and exporting diagrams
+11. **README.md** - This file
 
 ## 🎨 How to View the Diagrams
 
-### Option 1: View PlantUML Diagram Online (Easiest)
+> 📘 **Detailed Guide**: See [DIAGRAM-GUIDE.md](DIAGRAM-GUIDE.md) for complete rendering instructions, troubleshooting, and export options.
 
-The PlantUML diagrams have been configured to work without requiring Graphviz installation. We provide two versions:
+### Use Case Diagrams
 
-- **credit-card-system-usecase.puml** - Detailed diagram with all use cases
-- **credit-card-system-usecase-simple.puml** - Simplified version (recommended for small screens)
+**PlantUML Versions** (3 options):
+- **`-simple.puml`** ⭐ Recommended - Clean, color-coded
+- **`-notitle.puml`** - If title is cut off
+- **Original `.puml`** - Complete with all details
 
-**Method A: PlantUML Web Server**
+**Quick View:**
 1. Go to http://www.plantuml.com/plantuml/uml/
-2. Copy the contents of either `.puml` file
-3. Paste into the text area
-4. Click "Submit" to render
+2. Copy the contents of your chosen `.puml` file
+3. Paste and click "Submit"
 
-💡 **Tip**: Start with the simplified version if you see any layout issues!
+💡 **Tip**: Start with `-simple.puml` for best results!
 
-**Method B: VS Code Extension**
-1. Install the "PlantUML" extension in VS Code
-2. Open either `.puml` file
-3. Press `Alt+D` (or `Option+D` on Mac) to preview
+### Entity-Relationship Diagram (Database Schema)
 
-### Option 2: View Mermaid Diagram
+**PlantUML ERD** (Color-coded):
+1. Go to http://www.plantuml.com/plantuml/uml/
+2. Copy contents of `database-erd.puml`
+3. Paste and render
 
-The Mermaid diagram can be viewed in several ways:
-
-**Method A: GitHub**
-- Push the file to GitHub and view it directly (GitHub renders Mermaid)
-
-**Method B: Mermaid Live Editor**
+**Mermaid ERD** (GitHub/Markdown compatible):
 1. Go to https://mermaid.live/
-2. Copy the contents of `usecase-diagram.mmd`
-3. Paste into the editor
+2. Copy contents of `database-erd.mmd`
+3. Paste and render
 
-**Method C: VS Code Extension**
-1. Install "Markdown Preview Mermaid Support" extension
-2. View the diagram in any markdown file that includes it
+📖 **Complete Database Documentation**: See [DATABASE-SCHEMA.md](DATABASE-SCHEMA.md) for:
+- All 13 tables with SQL CREATE statements
+- Relationships and foreign keys
+- Indexes and performance optimization
+- Critical database operations
+- Balance integrity checks
+- Monitoring queries
 
-### Option 3: Install Graphviz (For Local PlantUML Rendering)
+### VS Code Extensions (Optional)
+
+**For PlantUML:**
+1. Install "PlantUML" extension
+2. Open any `.puml` file
+3. Press `Alt+D` (or `Option+D` on Mac)
+
+**For Mermaid:**
+1. Install "Markdown Preview Mermaid Support"
+2. View `.mmd` files in markdown preview
+
+### Install Graphviz (Optional - For Local PlantUML Rendering)
 
 If you want to render PlantUML diagrams locally, you can install Graphviz:
 
@@ -99,6 +117,25 @@ dot -V
 8. **API Endpoints** - Complete REST API specification
 9. **Data Model** - Database schema with relationships
 10. **Error Handling & Logging** - Complete error codes and logging strategy
+
+### Database Schema (DATABASE-SCHEMA.md)
+
+Complete database documentation with:
+- **13 Core Tables**: companies, users, cards, transactions, merchants, etc.
+- **SQL CREATE Statements**: PostgreSQL schema with constraints
+- **Relationships**: Foreign keys and data integrity rules
+- **Indexes**: Performance optimization indexes
+- **Critical Operations**: Transaction processing with locking
+- **Monitoring Queries**: Balance integrity checks, performance metrics
+
+Key Tables:
+1. **companies** - Tenant table with master balance pool
+2. **users** - Multi-role authentication (platform_admin, company_admin, agent, member)
+3. **cards** - Prepaid cards with daily/monthly limits
+4. **transactions** - Immutable transaction records with audit trail
+5. **balance_history** - Complete audit of all balance changes
+6. **merchants** - External webhook senders with security tokens
+7. **audit_logs** - System-wide audit trail
 
 ### Error Codes Reference (error-codes.md)
 
