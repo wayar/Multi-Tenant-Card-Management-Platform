@@ -1,0 +1,201 @@
+@startuml Transaction Service - Component Diagram
+!pragma layout smetana
+
+title Transaction Service - Internal Components
+
+skinparam component {
+  BackgroundColor<<controller>> #E3F2FD
+  BackgroundColor<<service>> #C8E6C9
+  BackgroundColor<<repository>> #FFF9C4
+  BackgroundColor<<middleware>> #FFE0B2
+  BackgroundColor<<external>> #F3E5F5
+  BorderColor #333333
+  FontSize 11
+}
+
+skinparam database {
+  BackgroundColor #F3E5F5
+}
+
+' External Request
+rectangle "External Merchant" as merchant
+
+' API Layer
+package "API Layer" {
+  component "Transaction\nController" as controller <<controller>> {
+    portin " POST\n/webhooks/transaction" as webhookEndpoint
+  }
+
+  component "Middleware Stack" as middleware <<middleware>> {
+    component "Rate Limiter" as rateLimiter
+    component "Token Validator" as tokenValidator
+    component "Request Logger" as requestLogger
+    component "Error Handler" as errorHandler
+  }
+}
+
+' Service Layer
+package "Service Layer" {
+
+  component "Transaction\nService" as txService <<service>> {
+    component "Webhook Handler" as webhookHandler
+    component "Validation Service" as validationService
+    component "Balance Service" as balanceService
+    component "Transaction Logger" as txLogger
+  }
+
+  component "Card Service\nClient" as cardClient <<service>>
+  component "Company Service\nClient" as companyClient <<service>>
+  component "Notification\nPublisher" as notificationPub <<service>>
+
+}
+
+' Validation Components
+package "Validation Engine" {
+  component "Security Token\nValidator" as securityValidator <<service>>
+  component "Card Validator" as cardValidator <<service>>
+  component "Balance Validator" as balanceValidator <<service>>
+  component "Limit Validator" as limitValidator <<service>>
+}
+
+' Data Access Layer
+package "Data Access Layer" {
+  component "Transaction\nRepository" as txRepo <<repository>>
+  component "Company\nRepository" as companyRepo <<repository>>
+  component "Card\nRepository" as cardRepo <<repository>>
+  component "Balance History\nRepository" as balanceHistoryRepo <<repository>>
+  component "Webhook Log\nRepository" as webhookLogRepo <<repository>>
+}
+
+' Cache Layer
+package "Cache Layer" {
+  component "Redis Manager" as redisManager <<service>> {
+    component "Lock Manager" as lockManager
+    component "Cache Service" as cacheService
+  }
+}
+
+' External Dependencies
+database "PostgreSQL\n(Primary)" as db
+database "Redis\nCluster" as redis
+queue "Message Queue\n(RabbitMQ)" as mq
+
+' Flow: Request comes in
+merchant -down-> webhookEndpoint : POST Transaction
+
+' API Layer flow
+webhookEndpoint --> middleware
+middleware --> rateLimiter : 1. Rate Check
+rateLimiter --> tokenValidator : 2. Token Check
+tokenValidator --> requestLogger : 3. Log Request
+requestLogger --> controller : 4. Route
+
+' Controller to Service
+controller --> webhookHandler : Handle Request
+
+' Webhook Handler orchestration
+webhookHandler --> securityValidator : 1. Validate Token
+webhookHandler --> cardValidator : 2. Validate Card
+webhookHandler --> companyClient : 3. Get Company
+webhookHandler --> balanceValidator : 4. Check Balance
+webhookHandler --> limitValidator : 5. Check Limits
+webhookHandler --> balanceService : 6. Process
+
+' Balance Service critical path
+balanceService --> lockManager : 1. Acquire Lock
+lockManager --> redis : Lock Key
+balanceService --> companyRepo : 2. Get Company (FOR UPDATE)
+companyRepo --> db : SELECT FOR UPDATE
+balanceService --> balanceValidator : 3. Validate
+balanceService --> companyRepo : 4. Deduct Balance
+companyRepo --> db : UPDATE
+balanceService --> txLogger : 5. Log Transaction
+txLogger --> txRepo : INSERT
+txRepo --> db : INSERT
+balanceService --> balanceHistoryRepo : 6. Log History
+balanceHistoryRepo --> db : INSERT
+balanceService --> cardRepo : 7. Update Card Spent
+cardRepo --> db : UPDATE
+balanceService --> lockManager : 8. Release Lock
+lockManager --> redis : Release
+
+' Post-processing
+balanceService --> notificationPub : Publish Event
+notificationPub --> mq : Send Event
+balanceService --> webhookLogRepo : Log Webhook
+webhookLogRepo --> db : INSERT
+
+' Validation components to data
+securityValidator --> redis : Check Token
+cardValidator --> cardClient : Get Card Info
+cardValidator --> cacheService : Cache
+balanceValidator --> companyClient : Get Company
+limitValidator --> cardClient : Get Limits
+
+' Cache to Redis
+cacheService --> redis
+
+' Response flow
+balanceService ..> webhookHandler : Success/Failure
+webhookHandler ..> controller : Response
+controller ..> merchant : 200 OK / 4xx / 5xx
+
+note right of middleware
+  **Middleware Chain:**
+  1. Rate limiting (per merchant)
+  2. Security token validation
+  3. Request ID generation
+  4. Logging & monitoring
+  5. Error handling
+end note
+
+note bottom of balanceService
+  **Critical Path (< 200ms):**
+  1. Acquire Redis lock (10ms)
+  2. SELECT FOR UPDATE (20ms)
+  3. Validate balance & limits (5ms)
+  4. UPDATE balance (30ms)
+  5. INSERT transaction (20ms)
+  6. INSERT history (20ms)
+  7. UPDATE card spent (20ms)
+  8. Release lock (5ms)
+  9. Async: Notify & log (50ms)
+  ==
+  **Total: ~180ms**
+end note
+
+note bottom of lockManager
+  **Lock Strategy:**
+  • Key: company:{id}:lock
+  • TTL: 5 seconds
+  • Retry: 3 times
+  • Exponential backoff
+  • Ensures atomicity
+end note
+
+note bottom of db
+  **Transaction Isolation:**
+  • SERIALIZABLE level
+  • Row-level locking
+  • Deadlock detection
+  • Connection pooling (100)
+end note
+
+legend bottom left
+  **Technology Stack:**
+  • Language: Node.js / Go / Java
+  • Framework: Express / Gin / Spring Boot
+  • ORM: Prisma / GORM / Hibernate
+  • Cache: Redis 7+
+  • Database: PostgreSQL 14+
+  • Message Queue: RabbitMQ / Kafka
+  ==
+  **Design Patterns:**
+  • Repository Pattern
+  • Service Layer Pattern
+  • Dependency Injection
+  • Circuit Breaker
+  • Retry with Backoff
+endlegend
+
+@enduml

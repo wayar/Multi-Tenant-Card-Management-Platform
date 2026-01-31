@@ -1,0 +1,273 @@
+@startuml Multi-Tenant Card Management System - Architecture
+!pragma layout smetana
+
+title Multi-Tenant Card Management System\nSystem Architecture
+
+skinparam rectangle {
+  BackgroundColor<<external>> #FFE0B2
+  BackgroundColor<<frontend>> #E3F2FD
+  BackgroundColor<<api>> #C8E6C9
+  BackgroundColor<<service>> #FFF9C4
+  BackgroundColor<<data>> #F3E5F5
+  BackgroundColor<<infra>> #CFD8DC
+  BorderColor #333333
+  FontSize 11
+  roundCorner 10
+}
+
+skinparam database {
+  BackgroundColor #F3E5F5
+  BorderColor #333333
+}
+
+skinparam queue {
+  BackgroundColor #FFCCBC
+  BorderColor #333333
+}
+
+skinparam cloud {
+  BackgroundColor #B2DFDB
+  BorderColor #333333
+}
+
+' External Actors
+rectangle "External Actors" <<external>> {
+  actor "Platform\nAdmin" as platformAdmin
+  actor "Company\nAdmin" as companyAdmin
+  actor "Agent" as agent
+  actor "Member" as member
+  actor "Merchant" as merchant
+}
+
+' Frontend Layer
+rectangle "Frontend Layer" <<frontend>> {
+  rectangle "Admin\nDashboard\n(React)" as adminUI
+  rectangle "Company\nPortal\n(React)" as companyUI
+  rectangle "Member\nPortal\n(React)" as memberUI
+}
+
+' API Gateway Layer
+rectangle "API Gateway" <<api>> {
+  rectangle "Kong / NGINX\nAPI Gateway" as apiGateway {
+    rectangle "Rate Limiting" as rateLimit
+    rectangle "Authentication" as auth
+    rectangle "Load Balancing" as loadBalance
+  }
+}
+
+' Application Layer
+rectangle "Application Services" <<service>> {
+
+  rectangle "Auth Service" as authService {
+    component "Login/Register" as login
+    component "JWT Token\nManagement" as jwt
+    component "Session\nManagement" as session
+    component "RBAC" as rbac
+  }
+
+  rectangle "Company Service" as companyService {
+    component "Company\nManagement" as companyMgmt
+    component "Balance\nManagement" as balanceMgmt
+    component "Agent\nManagement" as agentMgmt
+  }
+
+  rectangle "Card Service" as cardService {
+    component "Card Issuance" as cardIssue
+    component "Limit\nManagement" as limitMgmt
+    component "Card Status" as cardStatus
+  }
+
+  rectangle "Transaction Service" as txService {
+    component "Webhook\nReceiver" as webhook
+    component "Validation\nEngine" as validator
+    component "Balance\nProcessor" as balanceProc
+    component "Transaction\nLogger" as txLogger
+  }
+
+  rectangle "Reporting Service" as reportService {
+    component "Report\nGenerator" as reportGen
+    component "Analytics" as analytics
+    component "Export" as export
+  }
+
+  rectangle "Notification Service" as notifyService {
+    component "Email\nNotifications" as email
+    component "SMS\nNotifications" as sms
+    component "Push\nNotifications" as push
+  }
+}
+
+' Message Queue
+queue "Message Queue\n(RabbitMQ / Kafka)" as messageQueue
+
+' Background Jobs
+rectangle "Background Jobs" <<service>> {
+  rectangle "Daily Spent\nReset Job" as dailyJob
+  rectangle "Monthly Spent\nReset Job" as monthlyJob
+  rectangle "Balance\nIntegrity Check" as integrityJob
+  rectangle "Report\nGeneration Job" as reportJob
+}
+
+' Data Layer
+rectangle "Data Layer" <<data>> {
+  database "Primary\nPostgreSQL\n(Read/Write)" as primaryDB
+  database "Read Replica\nPostgreSQL\n(Read Only)" as replicaDB
+  database "Redis Cache" as redis
+  database "TimescaleDB\n(Time-series)" as timescaleDB
+}
+
+' Storage
+rectangle "Object Storage" <<infra>> {
+  cloud "AWS S3 /\nCloudStorage" as s3 {
+    folder "Reports" as reports
+    folder "Exports" as exports
+    folder "Backups" as backups
+  }
+}
+
+' Monitoring & Logging
+rectangle "Monitoring & Observability" <<infra>> {
+  rectangle "Prometheus\n(Metrics)" as prometheus
+  rectangle "Grafana\n(Dashboards)" as grafana
+  rectangle "ELK Stack\n(Logging)" as elk
+  rectangle "Sentry\n(Error Tracking)" as sentry
+}
+
+' External Services
+rectangle "External Services" <<external>> {
+  cloud "Payment\nGateway" as paymentGW
+  cloud "SMS Provider\n(Twilio)" as smsProvider
+  cloud "Email Service\n(SendGrid)" as emailProvider
+}
+
+' Connections - Frontend to API Gateway
+platformAdmin --> adminUI
+companyAdmin --> companyUI
+agent --> companyUI
+member --> memberUI
+merchant --> apiGateway : Webhook
+
+adminUI --> apiGateway : HTTPS
+companyUI --> apiGateway : HTTPS
+memberUI --> apiGateway : HTTPS
+
+' API Gateway to Services
+apiGateway --> authService
+apiGateway --> companyService
+apiGateway --> cardService
+apiGateway --> txService
+apiGateway --> reportService
+
+' Service to Service
+authService --> redis : Cache Sessions
+companyService --> balanceMgmt : Manage Balance
+cardService --> cardIssue : Issue Cards
+txService --> webhook : Receive
+txService --> validator : Validate
+validator --> balanceProc : Process
+balanceProc --> txLogger : Log
+
+' Services to Message Queue
+companyService --> messageQueue : Publish Events
+cardService --> messageQueue : Publish Events
+txService --> messageQueue : Publish Events
+
+' Message Queue to Background Jobs
+messageQueue --> notifyService : Consume
+messageQueue --> reportService : Consume
+
+' Notification Service to External
+notifyService --> emailProvider : Send Email
+notifyService --> smsProvider : Send SMS
+
+' Services to Database
+authService --> primaryDB : Read/Write
+companyService --> primaryDB : Read/Write
+cardService --> primaryDB : Read/Write
+txService --> primaryDB : Read/Write
+reportService --> replicaDB : Read Only
+reportService --> timescaleDB : Analytics
+
+' Services to Cache
+authService ..> redis : Cache
+companyService ..> redis : Cache Balance
+cardService ..> redis : Cache Cards
+txService ..> redis : Lock Management
+
+' Background Jobs to Database
+dailyJob --> primaryDB : Update Cards
+monthlyJob --> primaryDB : Update Cards
+integrityJob --> primaryDB : Verify Balance
+reportJob --> s3 : Store Reports
+
+' Reporting to Storage
+reportService --> s3 : Store Reports/Exports
+
+' Monitoring Connections
+primaryDB ..> prometheus : Metrics
+txService ..> prometheus : Metrics
+apiGateway ..> prometheus : Metrics
+prometheus --> grafana : Visualize
+authService ..> elk : Logs
+txService ..> elk : Logs
+companyService ..> sentry : Errors
+
+' Database Replication
+primaryDB .down.> replicaDB : Replication
+
+' External Payment
+companyService --> paymentGW : Process Top-up
+
+' Notes
+note right of apiGateway
+  **API Gateway Functions:**
+  • Rate limiting per merchant
+  • JWT token validation
+  • Request routing
+  • Load balancing
+  • SSL/TLS termination
+end note
+
+note right of txService
+  **Critical Path:**
+  • Webhook receives transaction
+  • Validates security token
+  • Acquires DB lock on company
+  • Validates balance & limits
+  • Deducts balance atomically
+  • Logs transaction
+  • Releases lock
+  • Response < 200ms
+end note
+
+note bottom of primaryDB
+  **Database Strategy:**
+  • Primary: All writes
+  • Replica: Analytics/Reports
+  • Redis: Sessions & Locks
+  • TimescaleDB: Time-series data
+end note
+
+note bottom of messageQueue
+  **Event-Driven:**
+  • Async notifications
+  • Background processing
+  • Decoupled services
+  • Guaranteed delivery
+end note
+
+legend bottom left
+  **Color Legend:**
+  <#FFE0B2> External Actors/Services
+  <#E3F2FD> Frontend Applications
+  <#C8E6C9> API Gateway Layer
+  <#FFF9C4> Application Services
+  <#F3E5F5> Data Storage
+  <#CFD8DC> Infrastructure/Monitoring
+  ==
+  **Architecture Pattern:**
+  Microservices with Event-Driven
+  Multi-Tenant SaaS
+endlegend
+
+@enduml
