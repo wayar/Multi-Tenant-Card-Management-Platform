@@ -16,10 +16,20 @@ Complete documentation for a multi-tenant B2B SaaS platform that enables compani
 7. **database-erd.mmd** - Mermaid ERD (GitHub compatible)
 8. **DATABASE-SCHEMA.md** - Complete database documentation with SQL
 
+### System Architecture
+9. **system-architecture.puml** - High-level system architecture diagram
+10. **deployment-diagram.puml** - Infrastructure and deployment architecture
+11. **component-diagram.puml** - Transaction service component details
+12. **ARCHITECTURE.md** - Complete architecture documentation
+
+### NestJS Implementation
+13. **NESTJS-IMPLEMENTATION.md** - Complete NestJS project structure and guide
+14. **nestjs-code-examples.md** - Full code examples (modules, services, DTOs, guards)
+
 ### Reference Documentation
-9. **error-codes.md** - Error codes reference with examples
-10. **DIAGRAM-GUIDE.md** - Complete guide to rendering and exporting diagrams
-11. **README.md** - This file
+15. **error-codes.md** - Error codes reference with examples
+16. **DIAGRAM-GUIDE.md** - Complete guide to rendering and exporting diagrams
+17. **README.md** - This file
 
 ## 🎨 How to View the Diagrams
 
@@ -58,6 +68,133 @@ Complete documentation for a multi-tenant B2B SaaS platform that enables compani
 - Critical database operations
 - Balance integrity checks
 - Monitoring queries
+
+### System Architecture Diagrams
+
+**High-Level Architecture** (system-architecture.puml):
+1. Go to http://www.plantuml.com/plantuml/uml/
+2. Copy contents of `system-architecture.puml`
+3. Paste and render
+
+Shows: Frontend → API Gateway → Microservices → Database → External Services
+
+**Deployment Architecture** (deployment-diagram.puml):
+1. Go to http://www.plantuml.com/plantuml/uml/
+2. Copy contents of `deployment-diagram.puml`
+3. Paste and render
+
+Shows: Cloud infrastructure, Kubernetes pods, load balancers, database clusters
+
+**Component Architecture** (component-diagram.puml):
+1. Go to http://www.plantuml.com/plantuml/uml/
+2. Copy contents of `component-diagram.puml`
+3. Paste and render
+
+Shows: Transaction service internal components and flow (~180ms processing)
+
+🏗️ **Complete Architecture Documentation**: See [ARCHITECTURE.md](ARCHITECTURE.md) for:
+- Microservices architecture details
+- Technology stack for each component
+- Scalability and performance strategies
+- Security architecture
+- Monitoring and observability
+- Deployment strategies (CI/CD)
+- Cost optimization
+- Disaster recovery
+
+## 💻 NestJS Implementation
+
+### Quick Start Guide
+
+📘 **Complete Implementation Guide**: See [NESTJS-IMPLEMENTATION.md](NESTJS-IMPLEMENTATION.md) for:
+- Full project structure (70+ files organized by feature)
+- Installation and setup instructions
+- Technology stack (NestJS 10, Prisma, PostgreSQL, Redis)
+- Module organization (Auth, Company, Card, Transaction, etc.)
+- Configuration and environment setup
+- Testing strategy
+- Deployment with Docker
+
+### Code Examples
+
+💾 **Ready-to-use Code**: See [nestjs-code-examples.md](nestjs-code-examples.md) for:
+- **Main Application** (`main.ts`, `app.module.ts`)
+- **Database Setup** (Prisma configuration, schema)
+- **Transaction Module** (Critical path implementation with ~180ms processing)
+- **Distributed Lock Service** (Redis-based locking)
+- **Guards & Decorators** (JWT auth, RBAC, tenant isolation)
+- **DTOs & Validation** (class-validator examples)
+- **Error Handling** (Custom filters and exceptions)
+
+### Key Features
+
+**Transaction Processing (Critical)**:
+```typescript
+// Sub-200ms transaction processing with:
+1. Distributed locking (Redis)
+2. Database transaction (FOR UPDATE)
+3. Balance validation
+4. Limit validation
+5. Atomic balance deduction
+6. Audit trail
+7. Lock release
+
+Total: ~180ms average
+```
+
+**Multi-Tenancy**:
+```typescript
+// Automatic tenant isolation:
+@Get()
+async findAll(@Tenant() companyId: string) {
+  return this.service.findAllByCompany(companyId);
+}
+```
+
+**Role-Based Access Control**:
+```typescript
+@Roles(Role.COMPANY_ADMIN, Role.AGENT)
+@UseGuards(JwtAuthGuard, RolesGuard)
+@Post('cards')
+async createCard(@Body() dto: CreateCardDto) {
+  // Only company admins and agents can access
+}
+```
+
+### Technology Stack
+
+- **Framework**: NestJS 10.x (Node.js 18+)
+- **Language**: TypeScript 5.x
+- **Database**: PostgreSQL 14+ with Prisma ORM
+- **Cache**: Redis 7+ for sessions and distributed locks
+- **Queue**: Bull (Redis-based) for background jobs
+- **Auth**: Passport JWT with bcrypt
+- **Validation**: class-validator & class-transformer
+- **API Docs**: Swagger/OpenAPI
+- **Testing**: Jest with supertest
+
+### Installation
+
+```bash
+# Clone and install
+git clone <repository-url>
+cd card-management-platform
+npm install
+
+# Setup environment
+cp .env.example .env
+# Edit .env with your configuration
+
+# Setup database
+npx prisma generate
+npx prisma migrate dev
+
+# Start development server
+npm run start:dev
+
+# View API documentation
+# http://localhost:3000/api/docs
+```
 
 ### VS Code Extensions (Optional)
 

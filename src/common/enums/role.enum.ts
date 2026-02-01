@@ -1,0 +1,6 @@
+export enum Role {
+  PLATFORM_ADMIN = 'PLATFORM_ADMIN',
+  COMPANY_ADMIN = 'COMPANY_ADMIN',
+  AGENT = 'AGENT',
+  MEMBER = 'MEMBER',
+}

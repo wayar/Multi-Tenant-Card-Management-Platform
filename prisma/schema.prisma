@@ -1,0 +1,248 @@
+// This is your Prisma schema file,
+// learn more about it in the docs: https://pris.ly/d/prisma-schema
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum UserRole {
+  PLATFORM_ADMIN
+  COMPANY_ADMIN
+  AGENT
+  MEMBER
+}
+
+enum CardStatus {
+  ACTIVE
+  INACTIVE
+  SUSPENDED
+  EXPIRED
+}
+
+enum TransactionStatus {
+  APPROVED
+  REJECTED
+  PENDING
+  FAILED
+}
+
+enum TransactionType {
+  PURCHASE
+  REFUND
+  ADJUSTMENT
+}
+
+enum BalanceChangeType {
+  TOP_UP
+  DEDUCTION
+  REFUND
+  ADJUSTMENT
+}
+
+enum LogLevel {
+  INFO
+  WARN
+  ERROR
+  CRITICAL
+}
+
+model Company {
+  id                String             @id @default(uuid()) @db.Uuid
+  name              String             @db.VarChar(255)
+  balance           Decimal            @default(0) @db.Decimal(15, 2)
+  contactEmail      String             @map("contact_email") @db.VarChar(255)
+  contactPhone      String?            @map("contact_phone") @db.VarChar(50)
+  address           String?            @db.Text
+  isActive          Boolean            @default(true) @map("is_active")
+  createdAt         DateTime           @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt         DateTime           @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  users             User[]
+  cards             Card[]
+  balanceHistory    BalanceHistory[]
+  auditLogs         AuditLog[]
+
+  @@map("companies")
+  @@index([isActive])
+}
+
+model User {
+  id                String             @id @default(uuid()) @db.Uuid
+  companyId         String?            @map("company_id") @db.Uuid
+  email             String             @unique @db.VarChar(255)
+  passwordHash      String             @map("password_hash") @db.VarChar(255)
+  fullName          String             @map("full_name") @db.VarChar(255)
+  phoneNumber       String?            @map("phone_number") @db.VarChar(50)
+  role              UserRole
+  isActive          Boolean            @default(true) @map("is_active")
+  lastLoginAt       DateTime?          @map("last_login_at") @db.Timestamptz(6)
+  createdAt         DateTime           @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt         DateTime           @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  company           Company?           @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  cards             Card[]
+  auditLogs         AuditLog[]
+
+  @@map("users")
+  @@index([companyId])
+  @@index([email])
+  @@index([role])
+}
+
+model Card {
+  id                String             @id @default(uuid()) @db.Uuid
+  companyId         String             @map("company_id") @db.Uuid
+  userId            String             @map("user_id") @db.Uuid
+  cardNumber        String             @unique @map("card_number") @db.VarChar(16)
+  cardHolderName    String             @map("card_holder_name") @db.VarChar(255)
+  expiryDate        DateTime           @map("expiry_date") @db.Date
+  dailyLimit        Decimal            @map("daily_limit") @db.Decimal(15, 2)
+  monthlyLimit      Decimal            @map("monthly_limit") @db.Decimal(15, 2)
+  dailySpent        Decimal            @default(0) @map("daily_spent") @db.Decimal(15, 2)
+  monthlySpent      Decimal            @default(0) @map("monthly_spent") @db.Decimal(15, 2)
+  lastResetDaily    DateTime           @default(now()) @map("last_reset_daily") @db.Timestamptz(6)
+  lastResetMonthly  DateTime           @default(now()) @map("last_reset_monthly") @db.Timestamptz(6)
+  status            CardStatus         @default(ACTIVE)
+  issuedAt          DateTime           @default(now()) @map("issued_at") @db.Timestamptz(6)
+  createdAt         DateTime           @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt         DateTime           @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  company           Company            @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  user              User               @relation(fields: [userId], references: [id], onDelete: Cascade)
+  transactions      Transaction[]
+  limits            CardLimit[]
+
+  @@map("cards")
+  @@index([companyId])
+  @@index([userId])
+  @@index([cardNumber])
+  @@index([status])
+}
+
+model Transaction {
+  id                String             @id @default(uuid()) @db.Uuid
+  cardId            String             @map("card_id") @db.Uuid
+  merchantId        String             @map("merchant_id") @db.Uuid
+  transactionType   TransactionType    @map("transaction_type")
+  amount            Decimal            @db.Decimal(15, 2)
+  currency          String             @default("USD") @db.VarChar(3)
+  status            TransactionStatus
+  merchantReference String?            @map("merchant_reference") @db.VarChar(255)
+  description       String?            @db.Text
+  metadata          Json?              @db.JsonB
+  processedAt       DateTime           @default(now()) @map("processed_at") @db.Timestamptz(6)
+  createdAt         DateTime           @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  card              Card               @relation(fields: [cardId], references: [id], onDelete: Cascade)
+  merchant          Merchant           @relation(fields: [merchantId], references: [id], onDelete: Cascade)
+
+  @@map("transactions")
+  @@index([cardId])
+  @@index([merchantId])
+  @@index([status])
+  @@index([processedAt])
+  @@index([merchantReference])
+}
+
+model BalanceHistory {
+  id                String             @id @default(uuid()) @db.Uuid
+  companyId         String             @map("company_id") @db.Uuid
+  changeType        BalanceChangeType  @map("change_type")
+  amount            Decimal            @db.Decimal(15, 2)
+  balanceBefore     Decimal            @map("balance_before") @db.Decimal(15, 2)
+  balanceAfter      Decimal            @map("balance_after") @db.Decimal(15, 2)
+  reference         String?            @db.VarChar(255)
+  description       String?            @db.Text
+  createdAt         DateTime           @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  company           Company            @relation(fields: [companyId], references: [id], onDelete: Cascade)
+
+  @@map("balance_history")
+  @@index([companyId])
+  @@index([createdAt])
+}
+
+model Merchant {
+  id                String             @id @default(uuid()) @db.Uuid
+  name              String             @db.VarChar(255)
+  webhookUrl        String             @map("webhook_url") @db.VarChar(500)
+  securityToken     String             @map("security_token") @db.VarChar(255)
+  isActive          Boolean            @default(true) @map("is_active")
+  createdAt         DateTime           @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt         DateTime           @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  transactions      Transaction[]
+
+  @@map("merchants")
+  @@index([isActive])
+}
+
+model CardLimit {
+  id                String             @id @default(uuid()) @db.Uuid
+  cardId            String             @map("card_id") @db.Uuid
+  limitType         String             @map("limit_type") @db.VarChar(50)
+  limitValue        Decimal            @map("limit_value") @db.Decimal(15, 2)
+  currentUsage      Decimal            @default(0) @map("current_usage") @db.Decimal(15, 2)
+  resetAt           DateTime           @map("reset_at") @db.Timestamptz(6)
+  createdAt         DateTime           @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt         DateTime           @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  card              Card               @relation(fields: [cardId], references: [id], onDelete: Cascade)
+
+  @@map("card_limits")
+  @@index([cardId])
+  @@index([limitType])
+}
+
+model AuditLog {
+  id                String             @id @default(uuid()) @db.Uuid
+  companyId         String?            @map("company_id") @db.Uuid
+  userId            String?            @map("user_id") @db.Uuid
+  action            String             @db.VarChar(100)
+  entityType        String             @map("entity_type") @db.VarChar(50)
+  entityId          String?            @map("entity_id") @db.Uuid
+  changes           Json?              @db.JsonB
+  ipAddress         String?            @map("ip_address") @db.VarChar(45)
+  userAgent         String?            @map("user_agent") @db.Text
+  level             LogLevel           @default(INFO)
+  createdAt         DateTime           @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  company           Company?           @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  user              User?              @relation(fields: [userId], references: [id], onDelete: SetNull)
+
+  @@map("audit_logs")
+  @@index([companyId])
+  @@index([userId])
+  @@index([entityType])
+  @@index([action])
+  @@index([createdAt])
+  @@index([level])
+}
+
+model SystemConfig {
+  id                String             @id @default(uuid()) @db.Uuid
+  key               String             @unique @db.VarChar(100)
+  value             String             @db.Text
+  description       String?            @db.Text
+  createdAt         DateTime           @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt         DateTime           @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  @@map("system_config")
+}
+
+model RefreshToken {
+  id                String             @id @default(uuid()) @db.Uuid
+  userId            String             @map("user_id") @db.Uuid
+  token             String             @unique @db.VarChar(500)
+  expiresAt         DateTime           @map("expires_at") @db.Timestamptz(6)
+  createdAt         DateTime           @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  @@map("refresh_tokens")
+  @@index([userId])
+  @@index([expiresAt])
+}
