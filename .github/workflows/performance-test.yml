@@ -1,0 +1,176 @@
+name: Performance Testing
+
+on:
+  workflow_dispatch:
+    inputs:
+      target_url:
+        description: 'Target URL for load testing'
+        required: true
+        default: 'https://staging-api.yourcompany.com'
+      duration:
+        description: 'Test duration in seconds'
+        required: true
+        default: '60'
+      virtual_users:
+        description: 'Number of virtual users'
+        required: true
+        default: '100'
+
+jobs:
+  load-test:
+    name: Load Test - Transaction Processing
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Setup k6
+        run: |
+          sudo gpg -k
+          sudo gpg --no-default-keyring --keyring /usr/share/keyrings/k6-archive-keyring.gpg --keyserver hkp://keyserver.ubuntu.com:80 --recv-keys C5AD17C747E3415A3642D57D77C6C491D6AC1D69
+          echo "deb [signed-by=/usr/share/keyrings/k6-archive-keyring.gpg] https://dl.k6.io/deb stable main" | sudo tee /etc/apt/sources.list.d/k6.list
+          sudo apt-get update
+          sudo apt-get install k6
+
+      - name: Create k6 test script
+        run: |
+          cat > load-test.js << 'EOF'
+          import http from 'k6/http';
+          import { check, sleep } from 'k6';
+
+          export const options = {
+            stages: [
+              { duration: '30s', target: 50 },   // Ramp up
+              { duration: '${{ github.event.inputs.duration }}s', target: ${{ github.event.inputs.virtual_users }} }, // Stay at peak
+              { duration: '30s', target: 0 },    // Ramp down
+            ],
+            thresholds: {
+              http_req_duration: ['p(95)<200'], // 95% of requests under 200ms
+              http_req_failed: ['rate<0.01'],   // Less than 1% failures
+            },
+          };
+
+          export default function () {
+            // Test transaction processing endpoint
+            const payload = JSON.stringify({
+              cardNumber: '4000123456789012',
+              amount: Math.random() * 100,
+              transactionType: 'PURCHASE',
+              description: 'Load test transaction',
+            });
+
+            const params = {
+              headers: {
+                'Content-Type': 'application/json',
+                'X-Merchant-Token': 'test-token',
+              },
+            };
+
+            const res = http.post(
+              '${{ github.event.inputs.target_url }}/api/v1/webhooks/transaction',
+              payload,
+              params
+            );
+
+            check(res, {
+              'status is 200': (r) => r.status === 200,
+              'response time < 200ms': (r) => r.timings.duration < 200,
+            });
+
+            sleep(1);
+          }
+          EOF
+
+      - name: Run k6 load test
+        run: k6 run --out json=results.json load-test.js
+
+      - name: Upload results
+        uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: k6-results
+          path: results.json
+
+      - name: Generate summary
+        if: always()
+        run: |
+          echo "## Load Test Results" >> $GITHUB_STEP_SUMMARY
+          cat results.json | jq -r '.metrics | to_entries[] | "- \(.key): \(.value)"' >> $GITHUB_STEP_SUMMARY || true
+
+  database-performance:
+    name: Database Performance Test
+    runs-on: ubuntu-latest
+
+    services:
+      postgres:
+        image: postgres:14-alpine
+        env:
+          POSTGRES_USER: testuser
+          POSTGRES_PASSWORD: testpass
+          POSTGRES_DB: testdb
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd pg_isready
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '18'
+          cache: 'npm'
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Run migrations
+        run: npx prisma migrate deploy
+        env:
+          DATABASE_URL: postgresql://testuser:testpass@localhost:5432/testdb?schema=public
+
+      - name: Seed test data
+        run: npm run prisma:seed
+        env:
+          DATABASE_URL: postgresql://testuser:testpass@localhost:5432/testdb?schema=public
+
+      - name: Run database performance tests
+        run: |
+          cat > db-perf-test.js << 'EOF'
+          const { PrismaClient } = require('@prisma/client');
+          const prisma = new PrismaClient();
+
+          async function testQueryPerformance() {
+            const iterations = 100;
+            const results = [];
+
+            for (let i = 0; i < iterations; i++) {
+              const start = Date.now();
+              await prisma.transaction.findMany({
+                take: 100,
+                include: { card: true, merchant: true },
+              });
+              results.push(Date.now() - start);
+            }
+
+            const avg = results.reduce((a, b) => a + b) / results.length;
+            const p95 = results.sort((a, b) => a - b)[Math.floor(iterations * 0.95)];
+
+            console.log(`Average: ${avg.toFixed(2)}ms`);
+            console.log(`P95: ${p95}ms`);
+          }
+
+          testQueryPerformance()
+            .catch(console.error)
+            .finally(() => prisma.$disconnect());
+          EOF
+
+          node db-perf-test.js
+        env:
+          DATABASE_URL: postgresql://testuser:testpass@localhost:5432/testdb?schema=public

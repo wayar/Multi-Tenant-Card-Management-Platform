@@ -1,0 +1,121 @@
+name: Database Migration
+
+on:
+  workflow_dispatch:
+    inputs:
+      environment:
+        description: 'Environment to run migration'
+        required: true
+        type: choice
+        options:
+          - staging
+          - production
+      migration_name:
+        description: 'Migration name (optional - for creating new migration)'
+        required: false
+        type: string
+
+jobs:
+  # Job 1: Create new migration (dev only)
+  create-migration:
+    name: Create New Migration
+    runs-on: ubuntu-latest
+    if: github.event.inputs.migration_name != ''
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '18'
+          cache: 'npm'
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Create migration
+        run: npx prisma migrate dev --name ${{ github.event.inputs.migration_name }}
+        env:
+          DATABASE_URL: ${{ secrets.DEV_DATABASE_URL }}
+
+      - name: Commit migration files
+        run: |
+          git config --local user.email "github-actions[bot]@users.noreply.github.com"
+          git config --local user.name "github-actions[bot]"
+          git add prisma/migrations
+          git commit -m "feat: add migration ${{ github.event.inputs.migration_name }}"
+          git push
+
+  # Job 2: Deploy migration to staging/production
+  deploy-migration:
+    name: Deploy Migration to ${{ github.event.inputs.environment }}
+    runs-on: ubuntu-latest
+    environment: ${{ github.event.inputs.environment }}
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '18'
+          cache: 'npm'
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Backup database
+        run: |
+          if [ "${{ github.event.inputs.environment }}" == "production" ]; then
+            echo "Creating database backup..."
+            # Add your backup command here
+          fi
+
+      - name: Run migration (dry-run)
+        run: npx prisma migrate deploy --preview-feature
+        env:
+          DATABASE_URL: ${{ secrets[format('{0}_DATABASE_URL', github.event.inputs.environment)] }}
+
+      - name: Confirm migration
+        uses: trstringer/manual-approval@v1
+        if: github.event.inputs.environment == 'production'
+        with:
+          secret: ${{ secrets.GITHUB_TOKEN }}
+          approvers: your-username
+          minimum-approvals: 1
+          issue-title: "Approve production database migration"
+
+      - name: Deploy migration
+        run: npx prisma migrate deploy
+        env:
+          DATABASE_URL: ${{ secrets[format('{0}_DATABASE_URL', github.event.inputs.environment)] }}
+
+      - name: Verify migration
+        run: npx prisma migrate status
+        env:
+          DATABASE_URL: ${{ secrets[format('{0}_DATABASE_URL', github.event.inputs.environment)] }}
+
+      - name: Notify success
+        uses: slackapi/slack-github-action@v1.25.0
+        if: success()
+        with:
+          webhook: ${{ secrets.SLACK_WEBHOOK }}
+          webhook-type: incoming-webhook
+          payload: |
+            {
+              "text": "✅ Database migration completed successfully on ${{ github.event.inputs.environment }}"
+            }
+
+      - name: Notify failure
+        uses: slackapi/slack-github-action@v1.25.0
+        if: failure()
+        with:
+          webhook: ${{ secrets.SLACK_WEBHOOK }}
+          webhook-type: incoming-webhook
+          payload: |
+            {
+              "text": "❌ Database migration FAILED on ${{ github.event.inputs.environment }}"
+            }

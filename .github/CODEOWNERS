@@ -1,0 +1,19 @@
+# Code Owners for Card Management Platform
+
+# Default owners for everything
+* @your-username
+
+# Database schema changes require approval
+/prisma/schema.prisma @your-username @database-team-lead
+
+# Transaction processing (critical) requires multiple approvals
+/src/modules/transactions/ @your-username @backend-team-lead @tech-lead
+
+# Infrastructure and deployment
+/Dockerfile @your-username @devops-team
+/docker-compose.yml @your-username @devops-team
+/.github/workflows/ @your-username @devops-team
+
+# Security-sensitive files
+/src/modules/auth/ @your-username @security-team
+/src/common/guards/ @your-username @security-team
