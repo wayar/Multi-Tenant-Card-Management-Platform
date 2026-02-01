@@ -171,7 +171,7 @@ export class TransactionProcessorService {
         this.notificationQueue.add('transaction-notification', {
           userId: card.userId,
           transactionId: result.transactionId,
-          amount: transactionAmount.toNumber(),
+          amount: new Decimal(dto.amount).toNumber(),
           status: result.status,
           cardNumber: card.cardNumber,
           merchantReference: dto.merchantReference,

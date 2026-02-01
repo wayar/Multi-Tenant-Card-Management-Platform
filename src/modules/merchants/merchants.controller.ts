@@ -23,10 +23,11 @@ import { MerchantsService } from './merchants.service';
 import { CreateMerchantDto } from './dto/create-merchant.dto';
 import { UpdateMerchantDto } from './dto/update-merchant.dto';
 import { MerchantResponseDto } from './dto/merchant-response.dto';
-import { JwtAuthGuard } from '@/modules/auth/guards/jwt-auth.guard';
-import { RolesGuard } from '@/modules/auth/guards/roles.guard';
-import { Roles } from '@/modules/auth/decorators/roles.decorator';
+import { JwtAuthGuard } from '../../common/guards/jwt-auth.guard';
+import { RolesGuard } from '../../common/guards/roles.guard';
+import { Roles } from '../../common/decorators/roles.decorator';
 import { UserRole } from '@prisma/client';
+import { Role } from '../../common/enums/role.enum';
 
 @ApiTags('Merchants')
 @Controller('merchants')
@@ -36,7 +37,7 @@ export class MerchantsController {
   constructor(private readonly merchantsService: MerchantsService) {}
 
   @Post()
-  @Roles(UserRole.PLATFORM_ADMIN)
+  @Roles(Role.PLATFORM_ADMIN)
   @ApiOperation({
     summary: 'Create a new merchant',
     description: 'Only PLATFORM_ADMIN can create merchants. Security token is auto-generated.',
@@ -53,7 +54,7 @@ export class MerchantsController {
   }
 
   @Get()
-  @Roles(UserRole.PLATFORM_ADMIN)
+  @Roles(Role.PLATFORM_ADMIN)
   @ApiOperation({
     summary: 'Get all merchants',
     description: 'Retrieve all merchants with transaction counts',
@@ -76,7 +77,7 @@ export class MerchantsController {
   }
 
   @Get(':id')
-  @Roles(UserRole.PLATFORM_ADMIN)
+  @Roles(Role.PLATFORM_ADMIN)
   @ApiOperation({
     summary: 'Get merchant by ID',
     description: 'Retrieve detailed merchant information including security token',
@@ -93,7 +94,7 @@ export class MerchantsController {
   }
 
   @Put(':id')
-  @Roles(UserRole.PLATFORM_ADMIN)
+  @Roles(Role.PLATFORM_ADMIN)
   @ApiOperation({
     summary: 'Update merchant',
     description: 'Update merchant details (does not change security token)',
@@ -113,7 +114,7 @@ export class MerchantsController {
   }
 
   @Post(':id/regenerate-token')
-  @Roles(UserRole.PLATFORM_ADMIN)
+  @Roles(Role.PLATFORM_ADMIN)
   @ApiOperation({
     summary: 'Regenerate security token',
     description:
@@ -137,7 +138,7 @@ export class MerchantsController {
   }
 
   @Get(':id/statistics')
-  @Roles(UserRole.PLATFORM_ADMIN)
+  @Roles(Role.PLATFORM_ADMIN)
   @ApiOperation({
     summary: 'Get merchant transaction statistics',
     description: 'Retrieve transaction statistics for a merchant',
@@ -163,7 +164,7 @@ export class MerchantsController {
   }
 
   @Delete(':id')
-  @Roles(UserRole.PLATFORM_ADMIN)
+  @Roles(Role.PLATFORM_ADMIN)
   @ApiOperation({
     summary: 'Deactivate merchant',
     description: 'Soft delete by setting isActive to false',

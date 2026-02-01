@@ -64,7 +64,9 @@ services:
         condition: service_healthy
     volumes:
       - ./logs:/app/logs
-    command: sh -c "npx prisma migrate deploy && node dist/main.js"
+    # For development: use 'prisma db push' to sync schema without migrations
+    # For production: use 'prisma migrate deploy' after creating migrations locally
+    command: sh -c "npx prisma db push --accept-data-loss && node dist/main.js"
 
 volumes:
   postgres_data:

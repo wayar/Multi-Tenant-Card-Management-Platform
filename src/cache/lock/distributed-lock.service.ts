@@ -1,27 +1,32 @@
-import { Injectable, Logger } from '@nestjs/common';
+import { Injectable, Logger, OnModuleInit, OnModuleDestroy } from '@nestjs/common';
+import { ConfigService } from '@nestjs/config';
 import { createClient, RedisClientType } from 'redis';
 
 @Injectable()
-export class DistributedLockService {
+export class DistributedLockService implements OnModuleInit, OnModuleDestroy {
   private readonly logger = new Logger(DistributedLockService.name);
   private redisClient: RedisClientType;
   private readonly lockTTL: number;
   private readonly maxRetries: number;
 
-  constructor() {
-    this.lockTTL = parseInt(process.env.TRANSACTION_LOCK_TTL || '5000', 10);
-    this.maxRetries = parseInt(process.env.TRANSACTION_LOCK_RETRIES || '3', 10);
-
-    this.initializeRedis();
+  constructor(private readonly configService: ConfigService) {
+    this.lockTTL = this.configService.get<number>('TRANSACTION_LOCK_TTL', 5000);
+    this.maxRetries = this.configService.get<number>('TRANSACTION_LOCK_RETRIES', 3);
   }
 
-  private async initializeRedis() {
+  async onModuleInit() {
+    const redisHost = this.configService.get<string>('REDIS_HOST', 'redis');
+    const redisPort = this.configService.get<number>('REDIS_PORT', 6379);
+    const redisPassword = this.configService.get<string>('REDIS_PASSWORD');
+
+    this.logger.log(`Connecting to Redis at ${redisHost}:${redisPort}...`);
+
     this.redisClient = createClient({
       socket: {
-        host: process.env.REDIS_HOST || 'localhost',
-        port: parseInt(process.env.REDIS_PORT || '6379', 10),
+        host: redisHost,
+        port: redisPort,
       },
-      password: process.env.REDIS_PASSWORD || undefined,
+      password: redisPassword,
     });
 
     this.redisClient.on('error', (err) => {
@@ -29,7 +34,7 @@ export class DistributedLockService {
     });
 
     this.redisClient.on('connect', () => {
-      this.logger.log('Redis Client Connected');
+      this.logger.log('Redis Client Connected for Distributed Lock');
     });
 
     await this.redisClient.connect();
@@ -191,7 +196,9 @@ export class DistributedLockService {
   }
 
   async onModuleDestroy() {
-    await this.redisClient.quit();
-    this.logger.log('Redis connection closed');
+    if (this.redisClient && this.redisClient.isOpen) {
+      await this.redisClient.quit();
+      this.logger.log('Redis connection closed');
+    }
   }
 }
