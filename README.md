@@ -4,7 +4,7 @@
 [![TypeScript](https://img.shields.io/badge/TypeScript-5.x-3178C6?logo=typescript)](https://www.typescriptlang.org/)
 [![PostgreSQL](https://img.shields.io/badge/PostgreSQL-14+-4169E1?logo=postgresql)](https://www.postgresql.org/)
 [![Redis](https://img.shields.io/badge/Redis-7+-DC382D?logo=redis)](https://redis.io/)
-[![Tests](https://img.shields.io/badge/Tests-82%20Passing-success)](./TESTING.md)
+[![Tests](https://img.shields.io/badge/Tests-82%20Passing-success)](./docs/TESTING.md)
 [![License](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
 
 A production-ready, multi-tenant B2B SaaS platform that enables companies to manage prepaid cards for their employees/members with real-time transaction processing, spending controls, and comprehensive audit trails.
@@ -273,7 +273,7 @@ npm run test:e2e
 - **TransactionProcessorService**: 89.58% coverage (18 tests)
 - **DistributedLockService**: 100% coverage (6 tests)
 
-See [TESTING.md](./TESTING.md) for detailed testing documentation.
+See [TESTING.md](./docs/TESTING.md) for detailed testing documentation.
 
 ### Test Transaction Flow
 
