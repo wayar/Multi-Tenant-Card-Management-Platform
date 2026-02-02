@@ -351,7 +351,7 @@ curl -X POST http://localhost:3000/api/v1/webhooks/transaction \
   }'
 ```
 
-See [API_DOCUMENTATION.md](./API_DOCUMENTATION.md) and [API_EXAMPLES.md](./API_EXAMPLES.md) for complete API reference.
+See [API_DOCUMENTATION.md](./docs/API_DOCUMENTATION.md) and [API_EXAMPLES.md](./docs/API_EXAMPLES.md) for complete API reference.
 
 ## 🛠️ Technology Stack
 
@@ -440,20 +440,14 @@ card-management-platform/
 ### Core Documentation
 
 - **[README.md](./README.md)** - This file (overview and quick start)
-- **[API_DOCUMENTATION.md](./API_DOCUMENTATION.md)** - Complete API reference
-- **[API_EXAMPLES.md](./API_EXAMPLES.md)** - API usage examples
-- **[TESTING.md](./TESTING.md)** - Testing guide and coverage
-- **[MERCHANT_GUIDE.md](./MERCHANT_GUIDE.md)** - Merchant integration guide
-- **[QUICK_START.md](./QUICK_START.md)** - Quick start tutorial
+- **[API_DOCUMENTATION.md](./docs/API_DOCUMENTATION.md)** - Complete API reference
+- **[TESTING.md](./docs/TESTING.md)** - Testing guide and coverage
 
 ### Technical Documentation
 
 - **[ARCHITECTURE.md](./docs/ARCHITECTURE.md)** - System architecture
 - **[DATABASE-SCHEMA.md](./docs/DATABASE-SCHEMA.md)** - Database design
-- **[NESTJS-IMPLEMENTATION.md](./docs/NESTJS-IMPLEMENTATION.md)** - NestJS guide
-- **[TRANSACTION_FLOW.md](./TRANSACTION_FLOW.md)** - Transaction processing details
-- **[BULL_QUEUES.md](./BULL_QUEUES.md)** - Queue system documentation
-- **[QUEUE_SUMMARY.md](./QUEUE_SUMMARY.md)** - Queue summary
+- **[TRANSACTION_FLOW.md](./docs/TRANSACTION_FLOW.md)** - Transaction processing details
 
 ### Diagrams
 
@@ -656,9 +650,9 @@ This project is licensed under the MIT License - see the [LICENSE](LICENSE) file
 ## 📞 Support
 
 For issues and questions:
-- **Issues**: [GitHub Issues](https://github.com/your-repo/issues)
+- **Issues**: [GitHub Issues](https://github.com/wayar/Multi-Tenant-Card-Management-Platform/issues)
 - **Documentation**: See `/docs` folder
-- **Email**: support@example.com
+- **Email**: waronsite@gmail.com
 
 ## 🎯 Roadmap
 
