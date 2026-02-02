@@ -12,19 +12,18 @@ async function bootstrap() {
     logger: ['error', 'warn', 'log', 'debug', 'verbose'],
   });
 
-  // Security - Configure Helmet to allow Swagger UI
-  app.use(
-    helmet({
-      contentSecurityPolicy: {
-        directives: {
-          defaultSrc: [`'self'`],
-          styleSrc: [`'self'`, `'unsafe-inline'`],
-          scriptSrc: [`'self'`, `'unsafe-inline'`, `'unsafe-eval'`],
-          imgSrc: [`'self'`, 'data:', 'validator.swagger.io'],
-        },
-      },
-    }),
-  );
+  // Disable Helmet completely for development to allow Swagger UI
+  if (process.env.NODE_ENV !== 'production') {
+    // Development: disable helmet for Swagger UI to work
+    logger.log('Development mode: Helmet disabled for Swagger UI');
+  } else {
+    // Production: use helmet with CSP disabled for Swagger
+    app.use(
+      helmet({
+        contentSecurityPolicy: false,
+      }),
+    );
+  }
 
   app.enableCors({
     origin: process.env.ALLOWED_ORIGINS?.split(',') || 'http://localhost:3000',
@@ -92,7 +91,6 @@ API requests are rate-limited per IP address. See response headers for rate limi
       'MerchantToken',
     )
     .addServer('http://localhost:3000', 'Local Development')
-    .addServer('https://api.example.com', 'Production')
     .addTag('Auth', 'Authentication and authorization endpoints')
     .addTag('Companies', 'Company management and balance operations')
     .addTag('Cards', 'Card lifecycle management')
@@ -119,9 +117,9 @@ API requests are rate-limited per IP address. See response headers for rate limi
       docExpansion: 'none',
       filter: true,
       showRequestDuration: true,
+      url: '/api/docs-json',
     },
     customSiteTitle: 'Card Management API Docs',
-    customfavIcon: 'https://nestjs.com/img/logo_text.svg',
     customCss: '.swagger-ui .topbar { display: none }',
   });
 
@@ -134,3 +132,4 @@ API requests are rate-limited per IP address. See response headers for rate limi
 }
 
 bootstrap();
+
